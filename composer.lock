@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "827e9dabf7abbfd183716ac057a70bdf",
+    "content-hash": "1234793198a1d9c0dc7839d567c76de6",
     "packages": [
         {
             "name": "bacon/bacon-qr-code",
@@ -745,6 +745,61 @@
                 }
             ],
             "time": "2025-03-06T22:45:56+00:00"
+        },
+        {
+            "name": "foysal50x/h3-php",
+            "version": "v1.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/Foysal50x/h3-php.git",
+                "reference": "0955b767c30c472fbdbab783de7b9412f1274c6a"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/Foysal50x/h3-php/zipball/0955b767c30c472fbdbab783de7b9412f1274c6a",
+                "reference": "0955b767c30c472fbdbab783de7b9412f1274c6a",
+                "shasum": ""
+            },
+            "require": {
+                "ext-ffi": "*",
+                "php": ">=8.1"
+            },
+            "require-dev": {
+                "friendsofphp/php-cs-fixer": "^3.0",
+                "phpunit/phpunit": "^10.0|^11.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Foysal50x\\H3\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Foysal Ahmed"
+                }
+            ],
+            "description": "PHP FFI bindings for Uber's H3 hexagonal hierarchical geospatial indexing system",
+            "keywords": [
+                "Uber",
+                "ffi",
+                "geography",
+                "geospatial",
+                "gis",
+                "h3",
+                "hexagonal",
+                "indexing",
+                "spatial"
+            ],
+            "support": {
+                "issues": "https://github.com/Foysal50x/h3-php/issues",
+                "source": "https://github.com/Foysal50x/h3-php/tree/v1.0.0"
+            },
+            "time": "2025-11-28T16:40:38+00:00"
         },
         {
             "name": "fruitcake/php-cors",
