@@ -12,15 +12,23 @@ return new class extends Migration
     public function up(): void
     {
         Schema::create('trees', function (Blueprint $table) {
-            $id = $table->id();
-            $table->string('specie')->nullable(); // Especie
-            $table->integer('width');            // Ancho copa/tronco
+            $table->ulid('id')->primary();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->string('specie')->nullable();
+            $table->integer('trunk_width');                 // Trunk diameter in cm
+            $table->float('height')->nullable();            // Height in meters
+            $table->string('status')->default('healthy');   // healthy, pruned, cut_down, dead
 
-            // Dato PostGIS (coordenadas exactas)
-            $table->magellanPoint('location', 4326);
+            // PostGIS geometry (precise coordinates, SRID 4326)
+            // magellanPoint() only works on PostgreSQL; text fallback for SQLite
+            if (config('database.default') === 'pgsql') {
+                $table->magellanPoint('location', 4326);
+            } else {
+                $table->text('location'); // SQLite stores geometry as text (WKT/GeoJSON)
+            }
 
-            // Dato H3 (para búsquedas rápidas) - Usamos string o bigint
-            $table->string('h3_index_res8')->index();
+            // H3 index for fast spatial queries
+            $table->string('h3_index_8')->index();
 
             $table->timestamps();
         });

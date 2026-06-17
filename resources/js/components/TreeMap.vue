@@ -13,21 +13,23 @@ import {
 import * as h3 from 'h3-js';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
-type Tree = {
-    id: number | string;
-    specie: string;
-    width: number;
-    coords: [number, number];
-    icon: unknown;
-};
+const isDev = process.env.NODE_ENV === 'development';
 
 type BackendTree = {
-    id: number | string;
-    specie?: string | null;
-    width: number;
-    geojson: string;
+    id: string;
+    specie: string | null;
+    trunk_width: number;
+    location: { type: string; coordinates: [number, number] };
+};
+
+type Tree = {
+    id: string;
+    specie: string;
+    trunk_width: number;
+    coords: [number, number];
+    icon: unknown;
 };
 
 type H3Cell = {
@@ -56,62 +58,54 @@ type MapRef = {
 const props = withDefaults(
     defineProps<{
         treesFromBackend?: BackendTree[];
+        speciesOptions?: string[];
     }>(),
     {
         treesFromBackend: () => [],
+        speciesOptions: () => [],
     },
 );
 
-// === 1. CONFIGURACIÓN GLOBAL ===
-const IS_DEV_MODE = ref(true);
-const USE_MOCK_DATA = ref(true);
 const zocaloCoords: [number, number] = [19.432608, -99.133209];
 
-// === 2. ESTADO REACTIVO ===
 const mapRef = ref<MapRef | null>(null);
 const zoom = ref(16);
 const center = ref(zocaloCoords);
 
-// Estado de Datos
-const fetchedTrees = ref<Tree[]>([]); // Todos los árboles obtenidos (Mock/Backend)
+const fetchedTrees = ref<Tree[]>([]);
 const h3Cells = ref<H3Cell[]>([]);
 const userLocationMarker = ref<[number, number] | null>(null);
-const apiLog = ref('INFO FRONTLINE JS VUE:\nEsperando inicialización...');
+const isLoading = ref(false);
+const mapHasMoved = ref(false);
+const wasZoomChange = ref(false);
+const lastSearchZoom = ref(zoom.value);
 
-// === NUEVO: Estado de Filtros ===
+const liveZoom = ref(zoom.value);
+const liveRes = computed(() => getH3Resolution(liveZoom.value));
+const lastSentCellCount = ref(0);
+const lastSentCells = ref<string[]>([]);
+
 const filterWidth = ref('');
 const filterSpecies = ref('');
 
-// Opciones de especies basadas en los datos simulados
-const speciesOptions = [
-    'Fresno CDMX',
-    'Jacaranda',
-    'Pino Real',
-    'Palmera Urbana',
-];
-
-// === NUEVO: Propiedad Computada para Filtrar Árboles ===
-// Vue re-calculará esto automáticamente cada vez que los filtros o los árboles cambien
 const visibleTrees = computed(() => {
     return fetchedTrees.value.filter((tree) => {
-        // 1. Filtro de Ancho
         let matchWidth = true;
 
         if (filterWidth.value === '<15') {
-            matchWidth = tree.width < 15;
+            matchWidth = tree.trunk_width < 15;
         } else if (filterWidth.value === '15-30') {
-            matchWidth = tree.width >= 15 && tree.width <= 30;
+            matchWidth = tree.trunk_width >= 15 && tree.trunk_width <= 30;
         } else if (filterWidth.value === '30-46') {
-            matchWidth = tree.width > 30 && tree.width <= 46;
+            matchWidth = tree.trunk_width > 30 && tree.trunk_width <= 46;
         } else if (filterWidth.value === '46-61') {
-            matchWidth = tree.width > 46 && tree.width <= 61;
+            matchWidth = tree.trunk_width > 46 && tree.trunk_width <= 61;
         } else if (filterWidth.value === '61-76') {
-            matchWidth = tree.width > 61 && tree.width <= 76;
+            matchWidth = tree.trunk_width > 61 && tree.trunk_width <= 76;
         } else if (filterWidth.value === '>76') {
-            matchWidth = tree.width > 76;
+            matchWidth = tree.trunk_width > 76;
         }
 
-        // 2. Filtro de Especie
         let matchSpecies = true;
 
         if (filterSpecies.value !== '') {
@@ -122,10 +116,7 @@ const visibleTrees = computed(() => {
     });
 });
 
-// === 3. LÓGICA VISUAL (SVG DINÁMICO) ===
 function getTreeSVG(widthInCm: number): string {
-    // Escalamos el tamaño visual para que un árbol de 80cm no ocupe toda la pantalla
-    // Asignamos un mínimo de 15px y escalamos suavemente
     const visualSize = Math.max(15, widthInCm * 0.6);
 
     return `
@@ -149,66 +140,21 @@ function getH3Resolution(zoomLevel: number): number {
     return 10;
 }
 
-// === 4. LÓGICA DE MOCK (DISTRIBUCIÓN Y CENTÍMETROS) ===
-function generateMockTreesForCells(
-    cells: string[],
-    resolution: number,
-): Tree[] {
-    const mockTrees: Tree[] = [];
-    const cellRadiusDeg = h3.getHexagonEdgeLengthAvg(resolution, 'm') / 111000;
-
-    cells.forEach((cell, index) => {
-        const cellCenter = h3.cellToLatLng(cell);
-        const numTrees = Math.floor(Math.random() * 4) + 1;
-
-        for (let i = 0; i < numTrees; i++) {
-            const radius = cellRadiusDeg * Math.sqrt(Math.random());
-            const angle = Math.random() * 2 * Math.PI;
-
-            const lat = cellCenter[0] + radius * Math.cos(angle);
-            const lng = cellCenter[1] + radius * Math.sin(angle);
-
-            // Generamos anchos aleatorios entre 10 cm y 90 cm
-            const widthCm = Math.floor(Math.random() * 80) + 10;
-            const visualSize = Math.max(15, widthCm * 0.6);
-
-            mockTrees.push({
-                id: `mock-${cell}-${index}-${i}`,
-                specie: speciesOptions[
-                    Math.floor(Math.random() * speciesOptions.length)
-                ],
-                width: widthCm, // Ahora en cm
-                coords: [lat, lng],
-                icon: L.divIcon({
-                    className: 'custom-tree-div-icon',
-                    html: getTreeSVG(widthCm),
-                    iconSize: [visualSize, visualSize],
-                    iconAnchor: [visualSize / 2, visualSize / 2],
-                }),
-            });
-        }
-    });
-
-    return mockTrees;
-}
-
-// === 5. PROCESAMIENTO DE DATOS REALES ===
 function processBackendTrees(rawTrees: BackendTree[]): Tree[] {
     return rawTrees.map((tree) => {
-        const geometry = JSON.parse(tree.geojson) as {
-            coordinates: [number, number];
-        };
-        // Asumimos que la base de datos también devuelve el width en cm
-        const visualSize = Math.max(15, tree.width * 0.6);
+        const visualSize = Math.max(15, tree.trunk_width * 0.6);
 
         return {
             id: tree.id,
-            specie: tree.specie || 'Especie Registrada',
-            width: tree.width,
-            coords: [geometry.coordinates[1], geometry.coordinates[0]],
+            specie: tree.specie || 'Unknown species',
+            trunk_width: tree.trunk_width,
+            coords: [
+                tree.location.coordinates[1],
+                tree.location.coordinates[0],
+            ],
             icon: L.divIcon({
                 className: 'custom-tree-div-icon',
-                html: getTreeSVG(tree.width),
+                html: getTreeSVG(tree.trunk_width),
                 iconSize: [visualSize, visualSize],
                 iconAnchor: [visualSize / 2, visualSize / 2],
             }),
@@ -219,14 +165,11 @@ function processBackendTrees(rawTrees: BackendTree[]): Tree[] {
 watch(
     () => props.treesFromBackend,
     (newTrees) => {
-        if (!USE_MOCK_DATA.value) {
-            fetchedTrees.value = processBackendTrees(newTrees);
-            apiLog.value += `\n<< Inertia: Recibidos ${fetchedTrees.value.length} árboles reales.`;
-        }
+        fetchedTrees.value = processBackendTrees(newTrees ?? []);
     },
+    { immediate: true },
 );
 
-// === 6. NÚCLEO DE LA LÓGICA (H3) ===
 async function updateVisibleZones(): Promise<void> {
     if (!mapRef.value) {
         return;
@@ -247,42 +190,38 @@ async function updateVisibleZones(): Promise<void> {
 
     const cells = h3.polygonToCells(boundingBox, res);
 
-    let logText = `INFO FRONTLINE JS VUE (Calculado en navegador):\n`;
-    logText += `- Zoom actual: ${currentZoom} | H3 Res: ${res}\n`;
-    logText += `- Zonas H3 visibles: ${cells.length}\n`;
-    logText += `- Modo: ${USE_MOCK_DATA.value ? 'MOCK' : 'INERTIA'}\n`;
-    apiLog.value = logText;
+    h3Cells.value = cells.map((cell) => ({
+        id: cell,
+        boundary: h3.cellToBoundary(cell),
+    }));
 
-    if (IS_DEV_MODE.value) {
-        h3Cells.value = cells.map((cell) => ({
-            id: cell,
-            boundary: h3.cellToBoundary(cell),
-        }));
-    } else {
-        h3Cells.value = [];
-    }
+    // Normalize to resolution 8 (the only resolution stored in the DB) before
+    // sending. h3.cellToParent errors if called on a cell already at the target
+    // resolution, so skip the conversion when res is already 8.
+    const res8Cells =
+        res === 8 ? cells : cells.map((cell) => h3.cellToParent(cell, 8));
+    const limitedCells = [...new Set(res8Cells)].slice(0, 30);
+    lastSentCellCount.value = limitedCells.length;
+    lastSentCells.value = limitedCells;
+    router.cancelAll();
 
-    if (USE_MOCK_DATA.value) {
-        apiLog.value += `\n>> Generando datos MOCK locales distribuidos...`;
-        setTimeout(() => {
-            // Asignamos a fetchedTrees (los filtros se encargarán del resto)
-            fetchedTrees.value = generateMockTreesForCells(cells, res);
-            apiLog.value += `\n<< MOCK: Generados ${fetchedTrees.value.length} árboles distribuidos.`;
-        }, 150);
-    } else {
-        apiLog.value += `\n>> Inertia: Solicitando árboles para ${cells.length} zonas...`;
-        router.reload({
-            only: ['treesFromBackend'],
-            data: { h3_indices: cells, resolution: res },
-            onError: (errors) => {
-                console.error('Error Inertia GIS:', errors);
-                apiLog.value += `\n\n[ERROR INERTIA] Revisa consola.`;
-            },
-        });
-    }
+    router.reload({
+        only: ['treesFromBackend'],
+        data: { h3_indices: limitedCells },
+        onStart: () => {
+            isLoading.value = true;
+        },
+        onError: (errors) => {
+            console.error('Error fetching trees:', errors);
+        },
+        onFinish: () => {
+            isLoading.value = false;
+            mapHasMoved.value = false;
+            lastSearchZoom.value = currentZoom;
+        },
+    });
 }
 
-// === 7. HERRAMIENTAS DE USUARIO ===
 function pedirUbicacion(): void {
     if (!mapRef.value) {
         return;
@@ -300,26 +239,49 @@ function pedirUbicacion(): void {
                 leafletMap.setView(coords, 17);
                 userLocationMarker.value = coords;
             },
-            () => alert('No se pudo obtener acceso a tu ubicación.'),
+            () => alert('Could not access your location.'),
         );
     } else {
-        alert('La geolocalización no es soportada.');
+        alert('Geolocation is not supported.');
     }
 }
 
 function onMapReady(leafletMap: LeafletMap): void {
-    leafletMap.on('moveend', updateVisibleZones);
-    setTimeout(updateVisibleZones, 100);
+    liveZoom.value = leafletMap.getZoom();
+
+    leafletMap.on('zoomstart', () => {
+        wasZoomChange.value = true;
+    });
+
+    leafletMap.on('moveend', () => {
+        liveZoom.value = leafletMap.getZoom();
+
+        if (wasZoomChange.value) {
+            wasZoomChange.value = false;
+
+            if (leafletMap.getZoom() > lastSearchZoom.value) {
+                return;
+            }
+        }
+
+        mapHasMoved.value = true;
+    });
+
+    void updateVisibleZones();
 }
 
+onBeforeUnmount(() => {
+    router.cancelAll();
+});
+
 function toggleMenu(): void {
-    alert('Abrir menú...');
+    alert('Open menu...');
 }
 function login(): void {
     alert('Login...');
 }
 function register(): void {
-    alert('Registro...');
+    alert('Register...');
 }
 </script>
 
@@ -360,12 +322,12 @@ function register(): void {
             >
                 <l-popup>
                     🌳 <strong>{{ tree.specie }}</strong
-                    ><br />Ancho estimado: {{ tree.width }} cm
+                    ><br />Trunk width: {{ tree.trunk_width }} cm
                 </l-popup>
             </l-marker>
 
             <l-marker v-if="userLocationMarker" :lat-lng="userLocationMarker">
-                <l-popup>Estás aquí</l-popup>
+                <l-popup>You are here</l-popup>
             </l-marker>
 
             <l-control position="topleft" class="menu-control">
@@ -400,42 +362,40 @@ function register(): void {
                             />
                         </svg>
                     </button>
-                    <span class="logo-text">🌳 Censo CDMX</span>
+                    <span class="logo-text">🌳 Yito CDMX <p x-text="isDev ? 'DEV' : 'No nooo'"></p> </span>
                 </div>
             </l-control>
 
             <l-control position="topright" class="auth-control">
                 <div class="auth-buttons">
-                    <button class="btn-clear" @click="login">
-                        Iniciar Sesión
-                    </button>
+                    <button class="btn-clear" @click="login">Login</button>
                     <button class="btn-action" @click="register">
-                        Registrarse
+                        Register
                     </button>
                 </div>
             </l-control>
 
             <l-control position="topright" class="filters-control">
                 <div class="filters-panel">
-                    <h4 class="filters-title">Filtros de Búsqueda</h4>
+                    <h4 class="filters-title">Search Filters</h4>
 
                     <div class="filter-group">
-                        <label>Ancho del Tronco/Copa:</label>
+                        <label>Trunk Width:</label>
                         <select v-model="filterWidth" class="filter-select">
-                            <option value="">Todos los tamaños</option>
-                            <option value="<15">Menos de 15 cm</option>
-                            <option value="15-30">15 a 30 cm</option>
-                            <option value="30-46">30 a 46 cm</option>
-                            <option value="46-61">46 a 61 cm</option>
-                            <option value="61-76">61 a 76 cm</option>
-                            <option value=">76">Más de 76 cm</option>
+                            <option value="">All sizes</option>
+                            <option value="<15">Less than 15 cm</option>
+                            <option value="15-30">15 to 30 cm</option>
+                            <option value="30-46">30 to 46 cm</option>
+                            <option value="46-61">46 to 61 cm</option>
+                            <option value="61-76">61 to 76 cm</option>
+                            <option value=">76">More than 76 cm</option>
                         </select>
                     </div>
 
                     <div class="filter-group">
-                        <label>Especie:</label>
+                        <label>Species:</label>
                         <select v-model="filterSpecies" class="filter-select">
-                            <option value="">Todas las especies</option>
+                            <option value="">All species</option>
                             <option
                                 v-for="specie in speciesOptions"
                                 :key="specie"
@@ -447,8 +407,8 @@ function register(): void {
                     </div>
 
                     <div class="filter-results">
-                        Mostrando {{ visibleTrees.length }} de
-                        {{ fetchedTrees.length }} árboles
+                        Showing {{ visibleTrees.length }} of
+                        {{ fetchedTrees.length }} trees
                     </div>
                 </div>
             </l-control>
@@ -464,21 +424,67 @@ function register(): void {
             </l-control>
         </l-map>
 
-        <div v-if="IS_DEV_MODE" class="dev-panel">
-            <h3>Panel de Control (GIS H3)</h3>
-            <div class="mode-switcher">
-                <label>
-                    <input type="checkbox" v-model="USE_MOCK_DATA" /> Usar datos
-                    MOCK locales
-                </label>
-            </div>
-            <textarea readonly :value="apiLog"></textarea>
-            <button @click="IS_DEV_MODE = false" class="btn-hide-dev">
-                Cerrar Panel
-            </button>
+        <button
+            v-if="mapHasMoved && !isLoading"
+            class="search-zone-btn"
+            @click="() => void updateVisibleZones()"
+        >
+            Buscar en esta zona
+        </button>
+
+        <div v-if="isLoading" class="map-loading-indicator">
+            Updating trees...
         </div>
 
-        <footer class="map-footer">Hecho con 💚 por OpenMexico</footer>
+        <div v-if="isDev" class="dev-panel">
+            <div class="dev-panel-title">🛠 Dev</div>
+            <table class="dev-panel-table">
+                <tbody>
+                    <tr>
+                        <td>Zoom</td>
+                        <td>{{ liveZoom }}</td>
+                    </tr>
+                    <tr>
+                        <td>H3 res</td>
+                        <td>{{ liveRes }}</td>
+                    </tr>
+                    <tr>
+                        <td>Viewport cells (raw)</td>
+                        <td>{{ h3Cells.length }}</td>
+                    </tr>
+                    <tr>
+                        <td>Cells sent (res 8)</td>
+                        <td>{{ lastSentCellCount }}</td>
+                    </tr>
+                    <tr>
+                        <td>Trees loaded</td>
+                        <td>{{ fetchedTrees.length }}</td>
+                    </tr>
+                    <tr>
+                        <td>Last search zoom</td>
+                        <td>{{ lastSearchZoom }}</td>
+                    </tr>
+                    <tr>
+                        <td>Map moved</td>
+                        <td>{{ mapHasMoved }}</td>
+                    </tr>
+                    <tr>
+                        <td>Loading</td>
+                        <td>{{ isLoading }}</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div v-if="lastSentCells.length > 0" class="dev-panel-cells">
+                <div class="dev-panel-cells-label">Sent cell IDs</div>
+                <div class="dev-panel-cells-list">
+                    <div v-for="cell in lastSentCells" :key="cell" class="dev-panel-cell-id">
+                        {{ cell }}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="map-footer">Made with 💚 by OpenMexico</footer>
     </div>
 </template>
 
@@ -566,7 +572,6 @@ body {
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-/* === ESTILOS DEL NUEVO PANEL DE FILTROS === */
 .filters-control {
     clear: both;
     margin-top: 15px !important;
@@ -646,53 +651,6 @@ body {
     box-shadow: 0 1px 5px rgba(0, 0, 0, 0.2);
 }
 
-.dev-panel {
-    position: absolute;
-    bottom: 64px;
-    left: 20px;
-    width: 320px;
-    background: rgba(255, 255, 255, 0.95);
-    padding: 12px;
-    border-radius: 8px;
-    border: 1px solid #e2e8f0;
-    z-index: 1001;
-    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-}
-.dev-panel h3 {
-    margin: 0 0 8px 0;
-    font-size: 13px;
-    color: #0f172a;
-    font-weight: 600;
-}
-.mode-switcher {
-    margin-bottom: 8px;
-    font-size: 12px;
-    color: #475569;
-}
-.dev-panel textarea {
-    width: 100%;
-    height: 160px;
-    font-family: 'Courier New', Courier, monospace;
-    font-size: 11px;
-    resize: none;
-    background: #1e293b;
-    border: 1px solid #cbd5e1;
-    color: #e2e8f0;
-    padding: 8px;
-    box-sizing: border-box;
-}
-.btn-hide-dev {
-    margin-top: 8px;
-    padding: 4px 10px;
-    font-size: 11px;
-    cursor: pointer;
-    background: #ef4444;
-    color: white;
-    border: none;
-    border-radius: 4px;
-    width: 100%;
-}
-
 .map-footer {
     position: absolute;
     bottom: 16px;
@@ -711,8 +669,118 @@ body {
     white-space: nowrap;
 }
 
+.search-zone-btn {
+    position: absolute;
+    bottom: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1001;
+    padding: 9px 18px;
+    border: none;
+    border-radius: 999px;
+    background: #10b981;
+    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+    color: white;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+        background-color 0.15s,
+        box-shadow 0.15s;
+}
+.search-zone-btn:hover {
+    background: #059669;
+    box-shadow: 0 4px 16px rgba(16, 185, 129, 0.5);
+}
+
+.map-loading-indicator {
+    position: absolute;
+    bottom: 56px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1001;
+    padding: 8px 14px;
+    border: 1px solid #bbf7d0;
+    border-radius: 999px;
+    background: rgba(240, 253, 244, 0.96);
+    box-shadow: 0 4px 12px rgba(20, 83, 45, 0.14);
+    color: #166534;
+    font-size: 12px;
+    font-weight: 700;
+    pointer-events: none;
+    white-space: nowrap;
+}
+
 .custom-tree-div-icon {
     background: transparent !important;
     border: none !important;
+}
+
+.dev-panel {
+    position: absolute;
+    bottom: 56px;
+    left: 16px;
+    z-index: 1001;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid rgba(99, 102, 241, 0.4);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: #e2e8f0;
+    font-family: ui-monospace, 'Cascadia Code', 'Fira Mono', monospace;
+    font-size: 11px;
+    line-height: 1.6;
+    pointer-events: none;
+    backdrop-filter: blur(4px);
+    min-width: 190px;
+}
+.dev-panel-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #a5b4fc;
+    margin-bottom: 6px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+.dev-panel-table {
+    border-collapse: collapse;
+    width: 100%;
+}
+.dev-panel-table td {
+    padding: 1px 0;
+}
+.dev-panel-table td:first-child {
+    color: #94a3b8;
+    padding-right: 12px;
+    white-space: nowrap;
+}
+.dev-panel-table td:last-child {
+    color: #f1f5f9;
+    font-weight: 600;
+    text-align: right;
+}
+.dev-panel-cells {
+    margin-top: 8px;
+    border-top: 1px solid rgba(99, 102, 241, 0.25);
+    padding-top: 6px;
+}
+.dev-panel-cells-label {
+    color: #94a3b8;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 4px;
+}
+.dev-panel-cells-list {
+    max-height: 120px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+.dev-panel-cell-id {
+    color: #a5b4fc;
+    font-size: 10px;
+    letter-spacing: 0.02em;
 }
 </style>

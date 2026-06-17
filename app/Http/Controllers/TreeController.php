@@ -11,7 +11,7 @@ class TreeController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(): void
     {
         //
     }
@@ -19,7 +19,7 @@ class TreeController extends Controller
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function create(): void
     {
         //
     }
@@ -27,7 +27,7 @@ class TreeController extends Controller
     /**
      * Store a newly created resource in storage.
      */
-    public function store(StoreTreeRequest $request)
+    public function store(StoreTreeRequest $request): void
     {
         //
     }
@@ -35,7 +35,7 @@ class TreeController extends Controller
     /**
      * Display the specified resource.
      */
-    public function show(Tree $tree)
+    public function show(Tree $tree): void
     {
         //
     }
@@ -43,7 +43,7 @@ class TreeController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(Tree $tree)
+    public function edit(Tree $tree): void
     {
         //
     }
@@ -51,7 +51,7 @@ class TreeController extends Controller
     /**
      * Update the specified resource in storage.
      */
-    public function update(UpdateTreeRequest $request, Tree $tree)
+    public function update(UpdateTreeRequest $request, Tree $tree): void
     {
         //
     }
@@ -59,7 +59,7 @@ class TreeController extends Controller
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Tree $tree)
+    public function destroy(Tree $tree): void
     {
         //
     }

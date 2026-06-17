@@ -15,11 +15,12 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
         User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
+
+        // TreeSeeder is called separately via: php artisan db:seed --class=TreeSeeder
+        // It creates 100k trees which takes several minutes
     }
 }

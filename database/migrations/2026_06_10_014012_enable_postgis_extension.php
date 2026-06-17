@@ -3,15 +3,19 @@
 use Clickbar\Magellan\Schema\MagellanSchema;
 use Illuminate\Database\Migrations\Migration;
 
-return new class() extends Migration
+return new class extends Migration
 {
     public function up(): void
     {
-        MagellanSchema::enablePostgisIfNotExists($this->connection);
+        if (config('database.default') === 'pgsql') {
+            MagellanSchema::enablePostgisIfNotExists($this->connection);
+        }
     }
 
     public function down(): void
     {
-        MagellanSchema::disablePostgisIfExists($this->connection);
+        if (config('database.default') === 'pgsql') {
+            MagellanSchema::disablePostgisIfExists($this->connection);
+        }
     }
 };

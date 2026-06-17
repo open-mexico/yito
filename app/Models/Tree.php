@@ -2,15 +2,81 @@
 
 namespace App\Models;
 
+use Clickbar\Magellan\Data\Geometries\Point;
+use Database\Factories\TreeFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
- * @property-read int $id
- * @property-read string $specie
+ * @property string $id
+ * @property string $user_id
+ * @property string|null $specie
+ * @property int $trunk_width
+ * @property float|null $height
+ * @property string $status
+ * @property mixed $location
+ * @property string $h3_index_8
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
+ * @property-read User $creator
+ * @property-read Collection<int, TreeHistory> $history
  */
+#[Fillable(['user_id', 'specie', 'trunk_width', 'height', 'status', 'location', 'h3_index_8'])]
 class Tree extends Model
 {
-    /** @use HasFactory<\Database\Factories\TreeFactory> */
-    use HasFactory;
+    /** @use HasFactory<TreeFactory> */
+    use HasFactory, HasUlids;
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'location' => Point::class,
+            'trunk_width' => 'integer',
+            'height' => 'float',
+        ];
+    }
+
+    /**
+     * Get the user that created the tree record.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * Get the maintenance history records for this tree.
+     *
+     * @return HasMany<TreeHistory, $this>
+     */
+    public function history(): HasMany
+    {
+        return $this->hasMany(TreeHistory::class);
+    }
+
+    /**
+     * Scope query to trees within given H3 cells.
+     *
+     * @param  Builder<self>  $query
+     * @param  array<string>  $cells
+     * @return Builder<self>
+     */
+    public function scopeWithinH3Cells(Builder $query, array $cells, int $limit = 5000): Builder
+    {
+        return $query->whereIn('h3_index_8', $cells)->limit($limit);
+    }
 }

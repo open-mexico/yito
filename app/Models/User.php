@@ -7,6 +7,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -46,5 +47,25 @@ class User extends Authenticatable implements PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Get the trees created by this user.
+     *
+     * @return HasMany<Tree, $this>
+     */
+    public function trees(): HasMany
+    {
+        return $this->hasMany(Tree::class);
+    }
+
+    /**
+     * Get the tree maintenance history records by this user.
+     *
+     * @return HasMany<TreeHistory, $this>
+     */
+    public function treeHistories(): HasMany
+    {
+        return $this->hasMany(TreeHistory::class);
     }
 }
