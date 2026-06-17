@@ -1,62 +1,133 @@
-<script setup>
-import { ref, onMounted, watch } from 'vue';
-// Importamos los estilos de Leaflet nativo
-import 'leaflet/dist/leaflet.css';
-// Importamos Leaflet nativo de forma estática (Ya no es necesario el import dinámico ya que NO es SSR)
-import L from 'leaflet';
+<script setup lang="ts">
+import { router } from '@inertiajs/vue3';
 
-// Importamos los componentes de Vue-Leaflet
 import {
+    LControl,
+    LControlZoom,
     LMap,
-    LTileLayer,
     LMarker,
     LPopup,
     LPolygon,
-    LControl,
-    LControlZoom,
+    LTileLayer,
 } from '@vue-leaflet/vue-leaflet';
-
-// Importamos H3
 import * as h3 from 'h3-js';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { computed, ref, watch } from 'vue';
 
-// Importamos router de Inertia (Para cuando USE_MOCK_DATA sea false)
-import { router } from '@inertiajs/vue3';
+type Tree = {
+    id: number | string;
+    specie: string;
+    width: number;
+    coords: [number, number];
+    icon: unknown;
+};
 
-// Definimos las props que Inertia pasará desde el Controller
-const props = defineProps({
-    treesFromBackend: {
-        type: Array,
-        default: () => [],
+type BackendTree = {
+    id: number | string;
+    specie?: string | null;
+    width: number;
+    geojson: string;
+};
+
+type H3Cell = {
+    id: string;
+    boundary: h3.CoordPair[];
+};
+
+type LeafletMap = {
+    getZoom: () => number;
+    getBounds: () => {
+        pad: (bufferRatio: number) => {
+            getNorthWest: () => { lat: number; lng: number };
+            getNorthEast: () => { lat: number; lng: number };
+            getSouthEast: () => { lat: number; lng: number };
+            getSouthWest: () => { lat: number; lng: number };
+        };
+    };
+    on: (event: string, callback: () => void) => void;
+    setView: (coords: [number, number], zoomLevel: number) => void;
+};
+
+type MapRef = {
+    leafletObject: LeafletMap;
+};
+
+const props = withDefaults(
+    defineProps<{
+        treesFromBackend?: BackendTree[];
+    }>(),
+    {
+        treesFromBackend: () => [],
     },
-});
-
-// === 1. CONFIGURACIÓN GLOBAL ===
-// true: Muestra polígonos H3 y panel de log.
-const IS_DEV_MODE = ref(true);
-
-// === VARIABLE CLAVE: MOCK / INERTIA ===
-// true: Usa datos simulados localmente para pruebas de UX.
-// false: Intenta conectar con Laravel vía Inertia.
-const USE_MOCK_DATA = ref(true);
-
-const zocaloCoords = [19.432608, -99.133209];
-
-// === 2. ESTADO REACTIVO ===
-const mapRef = ref(null);
-const zoom = ref(16);
-const center = ref(zocaloCoords);
-const visibleTrees = ref([]); // Árboles procesados listos para dibujar
-const h3Cells = ref([]); // Polígonos H3 visibles (Modo Dev)
-const userLocationMarker = ref(null);
-
-// Texto para el panel de depuración
-const apiLog = ref(
-    'INFO FRONTLINE JS VUE:\nEsperando inicialización del mapa...',
 );
 
+// === 1. CONFIGURACIÓN GLOBAL ===
+const IS_DEV_MODE = ref(true);
+const USE_MOCK_DATA = ref(true);
+const zocaloCoords: [number, number] = [19.432608, -99.133209];
+
+// === 2. ESTADO REACTIVO ===
+const mapRef = ref<MapRef | null>(null);
+const zoom = ref(16);
+const center = ref(zocaloCoords);
+
+// Estado de Datos
+const fetchedTrees = ref<Tree[]>([]); // Todos los árboles obtenidos (Mock/Backend)
+const h3Cells = ref<H3Cell[]>([]);
+const userLocationMarker = ref<[number, number] | null>(null);
+const apiLog = ref('INFO FRONTLINE JS VUE:\nEsperando inicialización...');
+
+// === NUEVO: Estado de Filtros ===
+const filterWidth = ref('');
+const filterSpecies = ref('');
+
+// Opciones de especies basadas en los datos simulados
+const speciesOptions = [
+    'Fresno CDMX',
+    'Jacaranda',
+    'Pino Real',
+    'Palmera Urbana',
+];
+
+// === NUEVO: Propiedad Computada para Filtrar Árboles ===
+// Vue re-calculará esto automáticamente cada vez que los filtros o los árboles cambien
+const visibleTrees = computed(() => {
+    return fetchedTrees.value.filter((tree) => {
+        // 1. Filtro de Ancho
+        let matchWidth = true;
+
+        if (filterWidth.value === '<15') {
+            matchWidth = tree.width < 15;
+        } else if (filterWidth.value === '15-30') {
+            matchWidth = tree.width >= 15 && tree.width <= 30;
+        } else if (filterWidth.value === '30-46') {
+            matchWidth = tree.width > 30 && tree.width <= 46;
+        } else if (filterWidth.value === '46-61') {
+            matchWidth = tree.width > 46 && tree.width <= 61;
+        } else if (filterWidth.value === '61-76') {
+            matchWidth = tree.width > 61 && tree.width <= 76;
+        } else if (filterWidth.value === '>76') {
+            matchWidth = tree.width > 76;
+        }
+
+        // 2. Filtro de Especie
+        let matchSpecies = true;
+
+        if (filterSpecies.value !== '') {
+            matchSpecies = tree.specie === filterSpecies.value;
+        }
+
+        return matchWidth && matchSpecies;
+    });
+});
+
 // === 3. LÓGICA VISUAL (SVG DINÁMICO) ===
-function getTreeSVG(width) {
-    const visualSize = width * 3;
+function getTreeSVG(widthInCm: number): string {
+    // Escalamos el tamaño visual para que un árbol de 80cm no ocupe toda la pantalla
+    // Asignamos un mínimo de 15px y escalamos suavemente
+    const visualSize = Math.max(15, widthInCm * 0.6);
+
     return `
         <svg width="${visualSize}px" height="${visualSize}px" viewBox="0 0 100 100" class="custom-tree-icon" xmlns="http://www.w3.org/2000/svg">
             <path d="M 50 10 C 70 10, 80 25, 85 40 C 95 45, 95 65, 80 75 C 80 90, 60 95, 50 90 C 40 95, 20 90, 20 75 C 5 65, 5 45, 15 40 C 20 25, 30 10, 50 10 Z" fill="#22c55e" stroke="#14532d" stroke-width="4"/>
@@ -66,69 +137,69 @@ function getTreeSVG(width) {
     `;
 }
 
-function getH3Resolution(zoomLevel) {
-    if (zoomLevel === 16) return 8;
-    if (zoomLevel === 17) return 9;
+function getH3Resolution(zoomLevel: number): number {
+    if (zoomLevel === 16) {
+        return 8;
+    }
+
+    if (zoomLevel === 17) {
+        return 9;
+    }
+
     return 10;
 }
 
-// === 4. LÓGICA DE MOCK MEJORADA (DISTRIBUCIÓN REALISTA) ===
-// Genera árboles aleatorios distribuidos dentro de los hexágonos visibles
-function generateMockTreesForCells(cells, resolution) {
-    const mockTrees = [];
-
-    // Obtenemos el radio promedio de la celda para esta resolución en grados
-    // Esto asegura que la dispersión sea correcta en cualquier zoom
+// === 4. LÓGICA DE MOCK (DISTRIBUCIÓN Y CENTÍMETROS) ===
+function generateMockTreesForCells(
+    cells: string[],
+    resolution: number,
+): Tree[] {
+    const mockTrees: Tree[] = [];
     const cellRadiusDeg = h3.getHexagonEdgeLengthAvg(resolution, 'm') / 111000;
-    const treeScaleFactor = 3; // Escalado visual del SVG
 
     cells.forEach((cell, index) => {
-        // Obtenemos el centro exacto del hexágono
         const cellCenter = h3.cellToLatLng(cell);
-
-        // Generamos de 1 a 4 árboles por hexágono
         const numTrees = Math.floor(Math.random() * 4) + 1;
 
         for (let i = 0; i < numTrees; i++) {
-            // Añadimos un desplazamiento aleatorio dentro del radio de la celda
-            // (Usamos sqrt para una distribución más uniforme en área)
             const radius = cellRadiusDeg * Math.sqrt(Math.random());
             const angle = Math.random() * 2 * Math.PI;
 
             const lat = cellCenter[0] + radius * Math.cos(angle);
             const lng = cellCenter[1] + radius * Math.sin(angle);
 
-            const width = Math.floor(Math.random() * 10) + 3;
-            const visualSize = width * treeScaleFactor;
+            // Generamos anchos aleatorios entre 10 cm y 90 cm
+            const widthCm = Math.floor(Math.random() * 80) + 10;
+            const visualSize = Math.max(15, widthCm * 0.6);
 
             mockTrees.push({
                 id: `mock-${cell}-${index}-${i}`,
-                specie: [
-                    'Fresno CDMX',
-                    'Jacaranda',
-                    'Pino Real',
-                    'Palmera Urbana',
-                ][Math.floor(Math.random() * 4)],
-                width: width,
+                specie: speciesOptions[
+                    Math.floor(Math.random() * speciesOptions.length)
+                ],
+                width: widthCm, // Ahora en cm
                 coords: [lat, lng],
                 icon: L.divIcon({
                     className: 'custom-tree-div-icon',
-                    html: getTreeSVG(width),
+                    html: getTreeSVG(widthCm),
                     iconSize: [visualSize, visualSize],
                     iconAnchor: [visualSize / 2, visualSize / 2],
                 }),
             });
         }
     });
+
     return mockTrees;
 }
 
-// === 5. PROCESAMIENTO DE DATOS REALES (INERTIA/BACKEND) ===
-function processBackendTrees(rawTrees) {
-    const treeScaleFactor = 3;
+// === 5. PROCESAMIENTO DE DATOS REALES ===
+function processBackendTrees(rawTrees: BackendTree[]): Tree[] {
     return rawTrees.map((tree) => {
-        const geometry = JSON.parse(tree.geojson);
-        const visualSize = tree.width * treeScaleFactor;
+        const geometry = JSON.parse(tree.geojson) as {
+            coordinates: [number, number];
+        };
+        // Asumimos que la base de datos también devuelve el width en cm
+        const visualSize = Math.max(15, tree.width * 0.6);
 
         return {
             id: tree.id,
@@ -145,29 +216,28 @@ function processBackendTrees(rawTrees) {
     });
 }
 
-// Watcher para Inertia props
 watch(
     () => props.treesFromBackend,
     (newTrees) => {
         if (!USE_MOCK_DATA.value) {
-            visibleTrees.value = processBackendTrees(newTrees);
-            apiLog.value += `\n<< Inertia: Recibidos ${visibleTrees.value.length} árboles reales.`;
+            fetchedTrees.value = processBackendTrees(newTrees);
+            apiLog.value += `\n<< Inertia: Recibidos ${fetchedTrees.value.length} árboles reales.`;
         }
     },
 );
 
-// === 6. NÚCLEO DE LA LÓGICA (H3 Y CONEXIÓN) ===
-async function updateVisibleZones() {
-    if (!mapRef.value) return;
+// === 6. NÚCLEO DE LA LÓGICA (H3) ===
+async function updateVisibleZones(): Promise<void> {
+    if (!mapRef.value) {
+        return;
+    }
 
     const leafletMap = mapRef.value.leafletObject;
-
-    // --- A. Captura de datos desde el frente ---
     const currentZoom = leafletMap.getZoom();
     const res = getH3Resolution(currentZoom);
     const bounds = leafletMap.getBounds().pad(0.1);
 
-    const boundingBox = [
+    const boundingBox: h3.CoordPair[] = [
         [bounds.getNorthWest().lat, bounds.getNorthWest().lng],
         [bounds.getNorthEast().lat, bounds.getNorthEast().lng],
         [bounds.getSouthEast().lat, bounds.getSouthEast().lng],
@@ -175,19 +245,14 @@ async function updateVisibleZones() {
         [bounds.getNorthWest().lat, bounds.getNorthWest().lng],
     ];
 
-    // --- B. Cálculo de H3 ---
     const cells = h3.polygonToCells(boundingBox, res);
 
-    // --- C. Actualización del Log ---
     let logText = `INFO FRONTLINE JS VUE (Calculado en navegador):\n`;
     logText += `- Zoom actual: ${currentZoom} | H3 Res: ${res}\n`;
     logText += `- Zonas H3 visibles: ${cells.length}\n`;
-    logText += `- Modo actual: ${USE_MOCK_DATA.value ? 'MOCK (Local)' : 'INERTIA (Backend)'}\n`;
-    logText += `- IDs de zonas:\n[ ${cells.slice(0, 5).join(', ')}... ]\n`;
-
+    logText += `- Modo: ${USE_MOCK_DATA.value ? 'MOCK' : 'INERTIA'}\n`;
     apiLog.value = logText;
 
-    // Dibujamos la cuadrícula sutil (Modo Dev)
     if (IS_DEV_MODE.value) {
         h3Cells.value = cells.map((cell) => ({
             id: cell,
@@ -197,44 +262,38 @@ async function updateVisibleZones() {
         h3Cells.value = [];
     }
 
-    // --- D. OBTENCIÓN DE ÁRBOLES (MOCK vs INERTIA) ---
     if (USE_MOCK_DATA.value) {
-        // --- MODO MOCK (Fijado el spread aleatorio) ---
         apiLog.value += `\n>> Generando datos MOCK locales distribuidos...`;
-
-        // Simulación de retraso de red
         setTimeout(() => {
-            // Pasamos la resolución para que el spread aleatorio sea proporcional a la celda
-            visibleTrees.value = generateMockTreesForCells(cells, res);
-            apiLog.value += `\n<< MOCK: Generados ${visibleTrees.value.length} árboles distribuidos.`;
+            // Asignamos a fetchedTrees (los filtros se encargarán del resto)
+            fetchedTrees.value = generateMockTreesForCells(cells, res);
+            apiLog.value += `\n<< MOCK: Generados ${fetchedTrees.value.length} árboles distribuidos.`;
         }, 150);
     } else {
-        // --- MODO INERTIA (Requiere implementar backend Route/Controller) ---
-        apiLog.value += `\n>> Inertia: Solicitando árboles reales para ${cells.length} zonas...`;
-
+        apiLog.value += `\n>> Inertia: Solicitando árboles para ${cells.length} zonas...`;
         router.reload({
             only: ['treesFromBackend'],
-            data: {
-                h3_indices: cells,
-                resolution: res,
-            },
+            data: { h3_indices: cells, resolution: res },
             onError: (errors) => {
                 console.error('Error Inertia GIS:', errors);
-                apiLog.value += `\n\n[ERROR INERTIA] Implementa la Route/Controller o activa MOCK.`;
+                apiLog.value += `\n\n[ERROR INERTIA] Revisa consola.`;
             },
         });
     }
 }
 
 // === 7. HERRAMIENTAS DE USUARIO ===
-function pedirUbicacion() {
-    if (!mapRef.value) return;
+function pedirUbicacion(): void {
+    if (!mapRef.value) {
+        return;
+    }
+
     const leafletMap = mapRef.value.leafletObject;
 
     if ('geolocation' in navigator) {
         navigator.geolocation.getCurrentPosition(
             (position) => {
-                const coords = [
+                const coords: [number, number] = [
                     position.coords.latitude,
                     position.coords.longitude,
                 ];
@@ -248,19 +307,18 @@ function pedirUbicacion() {
     }
 }
 
-function onMapReady(leafletMap) {
+function onMapReady(leafletMap: LeafletMap): void {
     leafletMap.on('moveend', updateVisibleZones);
     setTimeout(updateVisibleZones, 100);
 }
 
-// Placeholders
-function toggleMenu() {
+function toggleMenu(): void {
     alert('Abrir menú...');
 }
-function login() {
+function login(): void {
     alert('Login...');
 }
-function register() {
+function register(): void {
     alert('Registro...');
 }
 </script>
@@ -302,7 +360,7 @@ function register() {
             >
                 <l-popup>
                     🌳 <strong>{{ tree.specie }}</strong
-                    ><br />Ancho estimado: {{ tree.width }} metros
+                    ><br />Ancho estimado: {{ tree.width }} cm
                 </l-popup>
             </l-marker>
 
@@ -357,6 +415,44 @@ function register() {
                 </div>
             </l-control>
 
+            <l-control position="topright" class="filters-control">
+                <div class="filters-panel">
+                    <h4 class="filters-title">Filtros de Búsqueda</h4>
+
+                    <div class="filter-group">
+                        <label>Ancho del Tronco/Copa:</label>
+                        <select v-model="filterWidth" class="filter-select">
+                            <option value="">Todos los tamaños</option>
+                            <option value="<15">Menos de 15 cm</option>
+                            <option value="15-30">15 a 30 cm</option>
+                            <option value="30-46">30 a 46 cm</option>
+                            <option value="46-61">46 a 61 cm</option>
+                            <option value="61-76">61 a 76 cm</option>
+                            <option value=">76">Más de 76 cm</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-group">
+                        <label>Especie:</label>
+                        <select v-model="filterSpecies" class="filter-select">
+                            <option value="">Todas las especies</option>
+                            <option
+                                v-for="specie in speciesOptions"
+                                :key="specie"
+                                :value="specie"
+                            >
+                                {{ specie }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div class="filter-results">
+                        Mostrando {{ visibleTrees.length }} de
+                        {{ fetchedTrees.length }} árboles
+                    </div>
+                </div>
+            </l-control>
+
             <l-control-zoom position="bottomright" class="nav-control-zoom" />
 
             <l-control position="bottomright" class="nav-control-location">
@@ -373,7 +469,7 @@ function register() {
             <div class="mode-switcher">
                 <label>
                     <input type="checkbox" v-model="USE_MOCK_DATA" /> Usar datos
-                    MOCK locales distribuidos
+                    MOCK locales
                 </label>
             </div>
             <textarea readonly :value="apiLog"></textarea>
@@ -381,17 +477,17 @@ function register() {
                 Cerrar Panel
             </button>
         </div>
+
+        <footer class="map-footer">Hecho con 💚 por OpenMexico</footer>
     </div>
 </template>
 
 <style>
-/* Reset global */
 body {
     margin: 0;
     padding: 0;
     overflow: hidden;
 }
-
 .map-wrapper {
     position: relative;
     height: 100vh;
@@ -404,7 +500,6 @@ body {
     z-index: 1000;
 }
 
-/* UI: Menú */
 .menu-control {
     display: flex;
     align-items: center;
@@ -440,7 +535,6 @@ body {
     color: #1e293b;
 }
 
-/* UI: Auth */
 .auth-control {
     z-index: 1001;
 }
@@ -472,7 +566,58 @@ body {
     box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-/* === UI: Navegación (Solo se aplica a los controles inferiores derechos) === */
+/* === ESTILOS DEL NUEVO PANEL DE FILTROS === */
+.filters-control {
+    clear: both;
+    margin-top: 15px !important;
+}
+.filters-panel {
+    background: rgba(255, 255, 255, 0.95);
+    padding: 15px;
+    border-radius: 10px;
+    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+    width: 220px;
+    border: 1px solid #e2e8f0;
+}
+.filters-title {
+    margin: 0 0 12px 0;
+    font-size: 14px;
+    color: #1e293b;
+    font-weight: 600;
+}
+.filter-group {
+    margin-bottom: 12px;
+}
+.filter-group label {
+    display: block;
+    font-size: 12px;
+    color: #64748b;
+    margin-bottom: 4px;
+    font-weight: 500;
+}
+.filter-select {
+    width: 100%;
+    padding: 6px;
+    font-size: 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    color: #334155;
+    background-color: white;
+    outline: none;
+    transition: border-color 0.2s;
+}
+.filter-select:focus {
+    border-color: #10b981;
+}
+.filter-results {
+    margin-top: 10px;
+    font-size: 11px;
+    color: #94a3b8;
+    text-align: center;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 8px;
+}
+
 .nav-control-zoom {
     margin-bottom: 55px !important;
     z-index: 1000;
@@ -501,10 +646,9 @@ body {
     box-shadow: 0 1px 5px rgba(0, 0, 0, 0.2);
 }
 
-/* UI: Panel Dev */
 .dev-panel {
     position: absolute;
-    bottom: 20px;
+    bottom: 64px;
     left: 20px;
     width: 320px;
     background: rgba(255, 255, 255, 0.95);
@@ -547,6 +691,24 @@ body {
     border: none;
     border-radius: 4px;
     width: 100%;
+}
+
+.map-footer {
+    position: absolute;
+    bottom: 16px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 1001;
+    padding: 8px 14px;
+    border: 1px solid #dbeafe;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.14);
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 600;
+    pointer-events: none;
+    white-space: nowrap;
 }
 
 .custom-tree-div-icon {
