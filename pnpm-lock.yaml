@@ -10,10 +10,10 @@ importers:
     dependencies:
       '@inertiajs/vite':
         specifier: ^3.0.0
-        version: 3.3.1(axios@1.17.0)(vite@8.0.16(@types/node@22.19.20)(jiti@2.7.0))
+        version: 3.3.1(axios@1.18.0)(vite@8.0.16(@types/node@22.19.20)(jiti@2.7.0))
       '@inertiajs/vue3':
         specifier: ^3.0.0
-        version: 3.3.1(axios@1.17.0)(vue@3.5.35(typescript@5.9.3))
+        version: 3.3.1(axios@1.18.0)(vue@3.5.35(typescript@5.9.3))
       '@laravel/passkeys':
         specifier: ^0.2.0
         version: 0.2.0(vue@3.5.35(typescript@5.9.3))
@@ -27,8 +27,8 @@ importers:
         specifier: ^12.8.2
         version: 12.8.2(typescript@5.9.3)
       axios:
-        specifier: ^1.17.0
-        version: 1.17.0
+        specifier: ^1.18.0
+        version: 1.18.0
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1
@@ -919,8 +919,8 @@ packages:
     resolution: {integrity: sha512-wvUjBtSGN7+7SjNpq/9M2Tg350UZD3q62IFZLbRAR1bSMlCo1ZaeW+BJ+D090e4hIIZLBcTDWe4Mh4jvUDajzQ==}
     engines: {node: '>= 0.4'}
 
-  axios@1.17.0:
-    resolution: {integrity: sha512-J8SwNxprqqpbfenehxWYXE7CW+wM1BB4w3+N+g+/Wx40xM4rsLrfPmHHxSWIxJLYDgSY/HqlFPIYb2/S3rxafw==}
+  axios@1.18.0:
+    resolution: {integrity: sha512-E32NzpYKp++W7XRe52rHiXV2ehxmh3wbdgO7MHeFM+vqxLBYHzt0ElkiImtOBxtOmyp0yoC8C6uESVV84Y2/hw==}
 
   balanced-match@1.0.2:
     resolution: {integrity: sha512-3oSeUO0TMV67hN1AmbXsK4yaqU7tjiHlbxRDZOpH0KW9+CeX4bRAaX0Anxt0tx2MrpRpWwQaPwIlISEJhYU5Pw==}
@@ -1310,8 +1310,8 @@ packages:
     resolution: {integrity: sha512-dKx12eRCVIzqCxFGplyFKJMPvLEWgmNtUrpTiJIR5u97zEhRG8ySrtboPHZXx7daLxQVrl643cTzbab2tkQjxg==}
     engines: {node: '>= 0.4'}
 
-  form-data@4.0.5:
-    resolution: {integrity: sha512-8RipRLol37bNs2bhoV67fiTEvdTrbMUYcFTiy3+wuuOnUog2QBHCZWXDRijWQfAkhBj2Uf5UnVaiWwA5vdd82w==}
+  form-data@4.0.6:
+    resolution: {integrity: sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==}
     engines: {node: '>= 6'}
 
   fsevents@2.3.3:
@@ -2430,27 +2430,27 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@inertiajs/core@3.3.1(axios@1.17.0)':
+  '@inertiajs/core@3.3.1(axios@1.18.0)':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       es-toolkit: 1.47.0
-      laravel-precognition: 2.0.0(axios@1.17.0)
+      laravel-precognition: 2.0.0(axios@1.18.0)
     optionalDependencies:
-      axios: 1.17.0
+      axios: 1.18.0
 
-  '@inertiajs/vite@3.3.1(axios@1.17.0)(vite@8.0.16(@types/node@22.19.20)(jiti@2.7.0))':
+  '@inertiajs/vite@3.3.1(axios@1.18.0)(vite@8.0.16(@types/node@22.19.20)(jiti@2.7.0))':
     dependencies:
-      '@inertiajs/core': 3.3.1(axios@1.17.0)
+      '@inertiajs/core': 3.3.1(axios@1.18.0)
       tinyglobby: 0.2.17
       vite: 8.0.16(@types/node@22.19.20)(jiti@2.7.0)
     transitivePeerDependencies:
       - axios
 
-  '@inertiajs/vue3@3.3.1(axios@1.17.0)(vue@3.5.35(typescript@5.9.3))':
+  '@inertiajs/vue3@3.3.1(axios@1.18.0)(vue@3.5.35(typescript@5.9.3))':
     dependencies:
-      '@inertiajs/core': 3.3.1(axios@1.17.0)
+      '@inertiajs/core': 3.3.1(axios@1.18.0)
       es-toolkit: 1.47.0
-      laravel-precognition: 2.0.0(axios@1.17.0)
+      laravel-precognition: 2.0.0(axios@1.18.0)
       vue: 3.5.35(typescript@5.9.3)
     transitivePeerDependencies:
       - axios
@@ -3076,10 +3076,10 @@ snapshots:
     dependencies:
       possible-typed-array-names: 1.1.0
 
-  axios@1.17.0:
+  axios@1.18.0:
     dependencies:
       follow-redirects: 1.16.0
-      form-data: 4.0.5
+      form-data: 4.0.6
       https-proxy-agent: 5.0.1
       proxy-from-env: 2.1.0
     transitivePeerDependencies:
@@ -3563,7 +3563,7 @@ snapshots:
     dependencies:
       is-callable: 1.2.7
 
-  form-data@4.0.5:
+  form-data@4.0.6:
     dependencies:
       asynckit: 0.4.0
       combined-stream: 1.0.8
@@ -3830,11 +3830,11 @@ snapshots:
     dependencies:
       json-buffer: 3.0.1
 
-  laravel-precognition@2.0.0(axios@1.17.0):
+  laravel-precognition@2.0.0(axios@1.18.0):
     dependencies:
       es-toolkit: 1.47.0
     optionalDependencies:
-      axios: 1.17.0
+      axios: 1.18.0
 
   laravel-vite-plugin@3.1.0(vite@8.0.16(@types/node@22.19.20)(jiti@2.7.0)):
     dependencies:
