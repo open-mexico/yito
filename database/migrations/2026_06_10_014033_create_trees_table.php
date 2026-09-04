@@ -31,6 +31,13 @@ return new class extends Migration
             $table->string('h3_index_8')->index();
 
             $table->timestamps();
+
+            // Additional Indexing for Scalability
+            $table->index(['user_id', 'created_at']);
+            $table->index('specie');
+            if (config('database.default') === 'pgsql') {
+                $table->spatialIndex('location');
+            }
         });
     }
 
