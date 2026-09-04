@@ -62,6 +62,8 @@ vi.mock('@inertiajs/vue3', () => ({
         reload: mockReload,
         cancelAll: mockCancelAll,
     },
+    usePage: vi.fn(() => ({ props: {} })),
+    Link: { template: '<a><slot/></a>' },
 }));
 
 vi.mock('leaflet/dist/leaflet.css', () => ({}));
@@ -96,7 +98,7 @@ vi.mock('@vue-leaflet/vue-leaflet', () => {
                 return { leafletObject: fakeMap };
             },
             mounted() {
-                (this as { $emit: (e: string, ...a: unknown[]) => void }).$emit(
+                (this as any).$emit(
                     'ready',
                     fakeMap,
                 );
@@ -139,6 +141,7 @@ async function mountTreeMap(props: Record<string, unknown> = {}) {
     const wrapper = mount(TreeMap, { props });
     // Wait for the LMap @ready event → onMapReady → updateVisibleZones (initial)
     await flushPromises();
+
     return wrapper;
 }
 

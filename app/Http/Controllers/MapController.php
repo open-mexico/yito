@@ -25,6 +25,7 @@ class MapController extends Controller
                 ->pluck('specie')
                 ->sort()
                 ->values()
+                ->toArray()
             ),
             'treesFromBackend' => Inertia::optional(function () use ($request): array {
                 $cells = $request->input('h3_indices', []);
@@ -76,7 +77,7 @@ class MapController extends Controller
 
         if (! empty($missCells)) {
             $freshTrees = Tree::withinH3Cells($missCells)
-                ->select(['id', 'specie', 'trunk_width', 'location', 'h3_index_8'])
+                ->select(['id', 'specie', 'trunk_width', 'height', 'status', 'location', 'h3_index_8', 'user_id', 'created_at'])
                 ->get()
                 ->groupBy('h3_index_8');
 

@@ -38,4 +38,12 @@ export default defineConfig({
         include: ['resources/js/**/*.{test,spec}.{ts,js}'],
         globals: true,
     },
+    resolve: {
+        alias: [
+            {
+                find: /^leaflet$/,
+                replacement: 'leaflet/dist/leaflet-src.esm.js',
+            },
+        ],
+    },
 });

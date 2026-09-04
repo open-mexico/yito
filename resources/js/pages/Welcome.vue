@@ -8,6 +8,9 @@ defineProps<{
         id: string;
         specie: string | null;
         trunk_width: number;
+        height: number | null;
+        status: { name: string; value: string } | string;
+        created_at: string;
         location: { type: string; coordinates: [number, number] };
     }>;
 }>();

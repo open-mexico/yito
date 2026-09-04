@@ -22,7 +22,12 @@ class TreeResource extends JsonResource
             'id' => $this->id,
             'specie' => $this->specie,
             'trunk_width' => $this->trunk_width,
+            'height' => $this->height,
+            'status' => $this->status,
             'location' => $this->location?->jsonSerialize(),
+            'user_id' => $this->user_id,
+            'created_at' => $this->created_at,
+            'deletable' => $this->deletable,
         ];
     }
 }
