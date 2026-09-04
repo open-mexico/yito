@@ -110,6 +110,7 @@ vi.mock('@vue-leaflet/vue-leaflet', () => {
         LPopup: slot,
         LControl: slot,
         LControlZoom: slot,
+        LIcon: slot,
     };
 });
 

@@ -8,9 +8,9 @@ import {
     LPolygon,
     LPopup,
     LTileLayer,
+    LIcon,
 } from '@vue-leaflet/vue-leaflet';
 import * as h3 from 'h3-js';
-import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Badge } from '@/components/ui/badge';
@@ -38,7 +38,8 @@ type Tree = {
     status: string;
     created_at: string;
     coords: [number, number];
-    icon: unknown;
+    visualSize: number;
+    svgHtml: string;
 };
 
 type H3Cell = {
@@ -182,12 +183,8 @@ function processBackendTrees(rawTrees: BackendTree[]): Tree[] {
                 tree.location.coordinates[1],
                 tree.location.coordinates[0],
             ],
-            icon: L.divIcon({
-                className: 'custom-tree-div-icon',
-                html: getTreeSVG(tree.trunk_width),
-                iconSize: [visualSize, visualSize],
-                iconAnchor: [visualSize / 2, visualSize / 2],
-            }),
+            visualSize,
+            svgHtml: getTreeSVG(tree.trunk_width),
         };
     });
 }
@@ -363,9 +360,16 @@ function formatDate(dateStr: string): string {
                 v-for="tree in visibleTrees"
                 :key="tree.id"
                 :lat-lng="tree.coords"
-                :icon="tree.icon"
                 @ready="(marker: any) => onMarkerReady(marker, tree)"
-            />
+            >
+                <l-icon
+                    :icon-size="[tree.visualSize, tree.visualSize]"
+                    :icon-anchor="[tree.visualSize / 2, tree.visualSize / 2]"
+                    class-name="custom-tree-div-icon"
+                >
+                    <div v-html="tree.svgHtml"></div>
+                </l-icon>
+            </l-marker>
 
             <l-marker v-if="userLocationMarker" :lat-lng="userLocationMarker">
                 <l-popup>You are here</l-popup>

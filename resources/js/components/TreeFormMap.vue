@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { LCircle, LMap, LMarker, LTileLayer } from '@vue-leaflet/vue-leaflet';
 import * as h3 from 'h3-js';
-import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import {  ref, watch , onBeforeUnmount } from 'vue';
 
