@@ -1,19 +1,17 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head , setLayoutProps } from '@inertiajs/vue3';
 import AppearanceTabs from '@/components/AppearanceTabs.vue';
 import Heading from '@/components/Heading.vue';
 import { edit } from '@/routes/appearance';
 
-defineOptions({
-    layout: {
+setLayoutProps({
         breadcrumbs: [
             {
                 title: 'Appearance settings',
                 href: edit(),
             },
         ],
-    },
-});
+    });
 </script>
 
 <template>

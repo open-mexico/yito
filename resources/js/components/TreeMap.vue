@@ -1,26 +1,32 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
-
+import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     LControl,
     LControlZoom,
     LMap,
     LMarker,
-    LPopup,
     LPolygon,
+    LPopup,
     LTileLayer,
 } from '@vue-leaflet/vue-leaflet';
 import * as h3 from 'h3-js';
-import L from 'leaflet';
+import * as L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { Badge } from '@/components/ui/badge';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { dashboard, login, register } from '@/routes';
 
-const isDev = process.env.NODE_ENV === 'development';
+// const isDev = process.env.NODE_ENV === 'development';
+const isDev = false;
 
 type BackendTree = {
     id: string;
     specie: string | null;
     trunk_width: number;
+    height: number | null;
+    status: { name: string; value: string } | string;
+    created_at: string;
     location: { type: string; coordinates: [number, number] };
 };
 
@@ -28,6 +34,9 @@ type Tree = {
     id: string;
     specie: string;
     trunk_width: number;
+    height: number | null;
+    status: string;
+    created_at: string;
     coords: [number, number];
     icon: unknown;
 };
@@ -87,6 +96,10 @@ const lastSentCells = ref<string[]>([]);
 
 const filterWidth = ref('');
 const filterSpecies = ref('');
+const selectedTree = ref<Tree | null>(null);
+
+const page = usePage();
+const isAuthenticated = computed(() => !!page.props.auth?.user);
 
 const visibleTrees = computed(() => {
     return fetchedTrees.value.filter((tree) => {
@@ -117,13 +130,14 @@ const visibleTrees = computed(() => {
 });
 
 function getTreeSVG(widthInCm: number): string {
-    const visualSize = Math.max(15, widthInCm * 0.6);
+    const baseSize = Math.sqrt(widthInCm) * 4;
+    const visualSize = Math.min(45, Math.max(20, baseSize));
 
     return `
-        <svg width="${visualSize}px" height="${visualSize}px" viewBox="0 0 100 100" class="custom-tree-icon" xmlns="http://www.w3.org/2000/svg">
-            <path d="M 50 10 C 70 10, 80 25, 85 40 C 95 45, 95 65, 80 75 C 80 90, 60 95, 50 90 C 40 95, 20 90, 20 75 C 5 65, 5 45, 15 40 C 20 25, 30 10, 50 10 Z" fill="#22c55e" stroke="#14532d" stroke-width="4"/>
-            <circle cx="40" cy="35" r="10" fill="#4ade80" opacity="0.6"/>
-            <circle cx="65" cy="55" r="8" fill="#4ade80" opacity="0.6"/>
+        <svg width="${visualSize}px" height="${visualSize}px" viewBox="0 0 100 100" class="custom-tree-icon" xmlns="http://www.w3.org/2000/svg" style="pointer-events: none;">
+            <path d="M 50 10 C 70 10, 80 25, 85 40 C 95 45, 95 65, 80 75 C 80 90, 60 95, 50 90 C 40 95, 20 90, 20 75 C 5 65, 5 45, 15 40 C 20 25, 30 10, 50 10 Z" fill="#22c55e" stroke="#14532d" stroke-width="4" style="pointer-events: none;"/>
+            <circle cx="40" cy="35" r="10" fill="#4ade80" opacity="0.6" style="pointer-events: none;"/>
+            <circle cx="65" cy="55" r="8" fill="#4ade80" opacity="0.6" style="pointer-events: none;"/>
         </svg>
     `;
 }
@@ -140,14 +154,30 @@ function getH3Resolution(zoomLevel: number): number {
     return 10;
 }
 
+function normalizeStatus(status: { name: string; value: string } | string | null | undefined): string {
+    if (!status) {
+        return 'unknown';
+    }
+
+    if (typeof status === 'string') {
+        return status;
+    }
+
+    return status.value ?? status.name;
+}
+
 function processBackendTrees(rawTrees: BackendTree[]): Tree[] {
     return rawTrees.map((tree) => {
-        const visualSize = Math.max(15, tree.trunk_width * 0.6);
+        const baseSize = Math.sqrt(tree.trunk_width) * 4;
+        const visualSize = Math.min(45, Math.max(20, baseSize));
 
         return {
             id: tree.id,
             specie: tree.specie || 'Unknown species',
             trunk_width: tree.trunk_width,
+            height: tree.height,
+            status: normalizeStatus(tree.status),
+            created_at: tree.created_at,
             coords: [
                 tree.location.coordinates[1],
                 tree.location.coordinates[0],
@@ -277,11 +307,25 @@ onBeforeUnmount(() => {
 function toggleMenu(): void {
     alert('Open menu...');
 }
-function login(): void {
-    alert('Login...');
+
+function onTreeClick(tree: Tree): void {
+    selectedTree.value = tree;
 }
-function register(): void {
-    alert('Register...');
+
+function onMarkerReady(marker: any, tree: Tree): void {
+    marker.on('click', () => onTreeClick(tree));
+}
+
+function formatStatus(status: string): string {
+    return status.charAt(0).toUpperCase() + status.slice(1).replace('_', ' ');
+}
+
+function formatDate(dateStr: string): string {
+    return new Date(dateStr).toLocaleDateString('es-MX', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+    });
 }
 </script>
 
@@ -304,6 +348,7 @@ function register(): void {
             />
 
             <l-polygon
+                v-if="isDev"
                 v-for="cell in h3Cells"
                 :key="cell.id"
                 :lat-lngs="cell.boundary"
@@ -319,12 +364,8 @@ function register(): void {
                 :key="tree.id"
                 :lat-lng="tree.coords"
                 :icon="tree.icon"
-            >
-                <l-popup>
-                    🌳 <strong>{{ tree.specie }}</strong
-                    ><br />Trunk width: {{ tree.trunk_width }} cm
-                </l-popup>
-            </l-marker>
+                @ready="(marker: any) => onMarkerReady(marker, tree)"
+            />
 
             <l-marker v-if="userLocationMarker" :lat-lng="userLocationMarker">
                 <l-popup>You are here</l-popup>
@@ -368,10 +409,13 @@ function register(): void {
 
             <l-control position="topright" class="auth-control">
                 <div class="auth-buttons">
-                    <button class="btn-clear" @click="login">Login</button>
-                    <button class="btn-action" @click="register">
-                        Register
-                    </button>
+                    <template v-if="isAuthenticated">
+                        <Link :href="dashboard()" class="btn-action">Dashboard</Link>
+                    </template>
+                    <template v-else>
+                        <Link :href="login()" class="btn-clear">Login</Link>
+                        <Link :href="register()" class="btn-action">Register</Link>
+                    </template>
                 </div>
             </l-control>
 
@@ -423,6 +467,49 @@ function register(): void {
                 </div>
             </l-control>
         </l-map>
+
+        <Sheet :open="!!selectedTree" @update:open="(val: boolean) => { if (!val) selectedTree = null; }">
+            <SheetContent side="left" class="w-[340px] sm:max-w-sm">
+                <SheetHeader>
+                    <SheetTitle class="flex items-center gap-2">
+                        <span class="text-2xl">🌳</span>
+                        {{ selectedTree?.specie }}
+                    </SheetTitle>
+                </SheetHeader>
+
+                <div v-if="selectedTree" class="space-y-4 px-1">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-muted-foreground">Trunk width</span>
+                            <span class="text-sm font-semibold">{{ selectedTree.trunk_width }} cm</span>
+                        </div>
+                        <div v-if="selectedTree.height" class="flex items-center justify-between">
+                            <span class="text-sm text-muted-foreground">Height</span>
+                            <span class="text-sm font-semibold">{{ selectedTree.height }} m</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-muted-foreground">Status</span>
+                            <Badge :variant="selectedTree.status === 'healthy' ? 'default' : 'secondary'">
+                                {{ formatStatus(selectedTree.status) }}
+                            </Badge>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-sm text-muted-foreground">Registered</span>
+                            <span class="text-sm font-semibold">{{ formatDate(selectedTree.created_at) }}</span>
+                        </div>
+                    </div>
+
+                    <div v-if="isAuthenticated" class="pt-2">
+                        <Link
+                            :href="`/trees/${selectedTree.id}`"
+                            class="inline-flex w-full items-center justify-center rounded-md bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-700"
+                        >
+                            View details
+                        </Link>
+                    </div>
+                </div>
+            </SheetContent>
+        </Sheet>
 
         <button
             v-if="mapHasMoved && !isLoading"
@@ -489,11 +576,7 @@ function register(): void {
 </template>
 
 <style>
-body {
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-}
+
 .map-wrapper {
     position: relative;
     height: 100vh;
