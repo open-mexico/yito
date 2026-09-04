@@ -12,7 +12,7 @@ class TreePolicy
      */
     public function viewAny(User $user): bool
     {
-        return false;
+        return true;
     }
 
     /**
@@ -20,7 +20,7 @@ class TreePolicy
      */
     public function view(User $user, Tree $tree): bool
     {
-        return false;
+        return true;
     }
 
     /**
@@ -28,7 +28,7 @@ class TreePolicy
      */
     public function create(User $user): bool
     {
-        return false;
+        return true;
     }
 
     /**
@@ -36,7 +36,7 @@ class TreePolicy
      */
     public function update(User $user, Tree $tree): bool
     {
-        return false;
+        return (int) $user->id === (int) $tree->user_id;
     }
 
     /**
@@ -44,7 +44,7 @@ class TreePolicy
      */
     public function delete(User $user, Tree $tree): bool
     {
-        return false;
+        return (int) $user->id === (int) $tree->user_id && $tree->deletable;
     }
 
     /**

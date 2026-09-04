@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use App\Enums\TreeStatus;
+use App\Observers\TreeObserver;
 use Clickbar\Magellan\Data\Geometries\Point;
 use Database\Factories\TreeFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -20,14 +23,16 @@ use Illuminate\Support\Carbon;
  * @property string|null $specie
  * @property int $trunk_width
  * @property float|null $height
- * @property string $status
+ * @property TreeStatus $status
  * @property mixed $location
  * @property string $h3_index_8
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read User $creator
  * @property-read Collection<int, TreeHistory> $history
+ * @property-read bool $deletable
  */
+#[ObservedBy(TreeObserver::class)]
 #[Fillable(['user_id', 'specie', 'trunk_width', 'height', 'status', 'location', 'h3_index_8'])]
 class Tree extends Model
 {
@@ -42,10 +47,20 @@ class Tree extends Model
     protected function casts(): array
     {
         return [
+            'user_id' => 'integer',
             'location' => Point::class,
             'trunk_width' => 'integer',
             'height' => 'float',
+            'status' => TreeStatus::class,
         ];
+    }
+
+    /**
+     * Check if tree can be deleted (within 5 days of creation).
+     */
+    public function getDeletableAttribute(): bool
+    {
+        return $this->created_at?->diffInDays(now()) < 5;
     }
 
     /**
