@@ -9,7 +9,7 @@ The Laravel Boost guidelines are specifically curated by Laravel maintainers for
 
 This application is a Laravel application and its main Laravel ecosystems package & versions are below. You are an expert with them all. Ensure you abide by these specific packages & versions.
 
-- php - 8.4
+- php - 8.5
 - inertiajs/inertia-laravel (INERTIA_LARAVEL) - v3
 - laravel/fortify (FORTIFY) - v1
 - laravel/framework (LARAVEL) - v13
@@ -213,3 +213,15 @@ Vue components must have a single root element.
 - IMPORTANT: Activate `inertia-vue-development` when working with Inertia Vue client-side patterns.
 
 </laravel-boost-guidelines>
+
+<typescript-guidelines>
+# TypeScript Best Practices
+
+- Avoid using `any`: Strongly type all variables, function parameters, and return types. Only use `any` as an absolute last resort when strictly necessary and all other typing options (like `unknown`, generics, or specific utility types) have been exhausted.
+</typescript-guidelines>
+
+<git-guidelines>
+# Git Commit Best Practices
+
+- Utiliza siempre gitmoji (https://gitmoji.dev/) para todos los commits. El formato del commit debe comenzar con el emoji correspondiente al tipo de cambio que se está realizando.
+</git-guidelines>
