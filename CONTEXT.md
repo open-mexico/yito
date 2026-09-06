@@ -82,14 +82,21 @@
 
 #### RegionStats (Virtual/Future)
 - Statistics (total trees, health breakdown) grouped by State and Municipality.
-- Calculated via spatial joins or reverse geocoding stored at tree creation time.
+- Calculated via the cached H3 indexes (`h3_index_8`) to perform fast spatial aggregations without expensive real-time geometric operations or external reverse geocoding APIs.
 
 ### 4. UI/UX Requirements
 - **Interactive Map:** Core interface — Leaflet with CARTO light tiles, centered on CDMX Zócalo.
+- **Optimistic Updates:** When adding a tree or logging history, use Inertia v3 optimistic updates to reflect changes on the map instantly, rolling back if the server request fails.
 - **Tree Details (Drawer/Modal):** Clicking a tree marker opens side drawer or modal showing: creator name, creation date, physical dimensions (trunk_width, height), current status, chronological maintenance history.
 - **Filters:** By species and trunk width range, applied client-side to visible trees.
 - **Dev Panel:** Toggle mock mode vs. real backend mode during development.
 - **H3 Hex Grid:** Visualize H3 cell boundaries in dev mode for spatial debugging.
+- **Media:** No image support initially. Keep data strictly textual and numerical to minimize infrastructure costs.
+
+### 5. Permissions & Moderation
+- **Tree Creation & History:** Any registered user can add a new tree or log a maintenance history event for any existing tree.
+- **Base Tree Edits:** Only the original creator (or an admin) can edit or delete the core details of a tree.
+- **Cultural Identity & Code:** The UI is in Spanish (prepared for i18n to support indigenous languages like Mixtec in the future). Source code, database schema, and comments must be strictly in English to encourage global Open Source contributions.
 
 ---
 
@@ -238,10 +245,10 @@ tests/Unit/                  — ExampleTest
 - `TreeController`: resourceful stubs, all methods empty, no routes
 - `StoreTreeRequest` / `UpdateTreeRequest`: empty rules, `authorize()` returns false
 - `TreePolicy`: all methods return false
-- `TreeHistory` model: stub with relations, no migration yet
+- `TreeHistory` model: stub with relations (migration exists)
 
 ### ❌ Missing
-- `TreeHistory` migration, factory, seeder
+- `TreeHistory` factory, seeder
 - `TreeResource` / `TreeHistoryResource` API resources
 - Tree CRUD routes
 - Tree details drawer/modal on marker click

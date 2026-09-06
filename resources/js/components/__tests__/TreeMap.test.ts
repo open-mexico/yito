@@ -98,10 +98,7 @@ vi.mock('@vue-leaflet/vue-leaflet', () => {
                 return { leafletObject: fakeMap };
             },
             mounted() {
-                (this as any).$emit(
-                    'ready',
-                    fakeMap,
-                );
+                (this as any).$emit('ready', fakeMap);
             },
         },
         LTileLayer: slot,
@@ -129,7 +126,11 @@ beforeEach(() => {
 
     // Default router.reload: calls onStart then onFinish synchronously
     mockReload.mockImplementation(
-        (opts: { onStart?: () => void; onFinish?: () => void; onError?: () => void }) => {
+        (opts: {
+            onStart?: () => void;
+            onFinish?: () => void;
+            onError?: () => void;
+        }) => {
             opts.onStart?.();
             opts.onFinish?.();
         },
@@ -190,7 +191,9 @@ describe('"Buscar en esta zona" button visibility', () => {
         await flushPromises();
 
         expect(wrapper.find('.search-zone-btn').exists()).toBe(true);
-        expect(wrapper.find('.search-zone-btn').text()).toBe('Buscar en esta zona');
+        expect(wrapper.find('.search-zone-btn').text()).toBe(
+            'Buscar en esta zona',
+        );
     });
 
     it('is hidden while a reload is in flight', async () => {
@@ -272,7 +275,9 @@ describe('search button click', () => {
     });
 
     it('sends at most 30 h3 cells per request', async () => {
-        mockPolygonToCells.mockReturnValue(Array.from({ length: 50 }, (_, i) => `cell_${i}`));
+        mockPolygonToCells.mockReturnValue(
+            Array.from({ length: 50 }, (_, i) => `cell_${i}`),
+        );
 
         const wrapper = await mountTreeMap();
 
@@ -283,8 +288,9 @@ describe('search button click', () => {
         await wrapper.find('.search-zone-btn').trigger('click');
         await flushPromises();
 
-        const sentCells = (mockReload.mock.calls[0][0] as { data: { h3_indices: string[] } }).data
-            .h3_indices;
+        const sentCells = (
+            mockReload.mock.calls[0][0] as { data: { h3_indices: string[] } }
+        ).data.h3_indices;
         expect(sentCells.length).toBeLessThanOrEqual(30);
     });
 
@@ -341,7 +347,10 @@ describe('tree prop rendering', () => {
                 id: 'tree-1',
                 specie: 'Jacaranda',
                 trunk_width: 30,
-                location: { type: 'Point', coordinates: [-99.13, 19.43] as [number, number] },
+                location: {
+                    type: 'Point',
+                    coordinates: [-99.13, 19.43] as [number, number],
+                },
             },
         ];
 
@@ -356,7 +365,10 @@ describe('tree prop rendering', () => {
                 id: 'tree-null',
                 specie: null,
                 trunk_width: 20,
-                location: { type: 'Point', coordinates: [-99.13, 19.43] as [number, number] },
+                location: {
+                    type: 'Point',
+                    coordinates: [-99.13, 19.43] as [number, number],
+                },
             },
         ];
 
@@ -459,8 +471,9 @@ describe('h3 cell normalization to resolution 8 (frontend)', () => {
         expect(cellToParent).toHaveBeenCalledWith('res9_cell_a', 8);
         expect(cellToParent).toHaveBeenCalledWith('res9_cell_b', 8);
 
-        const sentCells = (mockReload.mock.calls[0][0] as { data: { h3_indices: string[] } }).data
-            .h3_indices;
+        const sentCells = (
+            mockReload.mock.calls[0][0] as { data: { h3_indices: string[] } }
+        ).data.h3_indices;
 
         // The sent cells are the converted parents (mock returns `res8_${cell}`)
         expect(sentCells).toContain('res8_res9_cell_a');
@@ -473,12 +486,15 @@ describe('h3 cell normalization to resolution 8 (frontend)', () => {
         mockPolygonToCells.mockReturnValue(['child_a', 'child_b', 'child_c']);
 
         const { cellToParent } = await import('h3-js');
-        (cellToParent as ReturnType<typeof vi.fn>).mockReturnValue('shared_parent');
+        (cellToParent as ReturnType<typeof vi.fn>).mockReturnValue(
+            'shared_parent',
+        );
 
         await mountTreeMap();
 
-        const sentCells = (mockReload.mock.calls[0][0] as { data: { h3_indices: string[] } }).data
-            .h3_indices;
+        const sentCells = (
+            mockReload.mock.calls[0][0] as { data: { h3_indices: string[] } }
+        ).data.h3_indices;
 
         expect(sentCells).toEqual(['shared_parent']);
     });

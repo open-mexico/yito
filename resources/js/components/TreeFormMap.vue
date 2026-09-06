@@ -2,14 +2,23 @@
 import { LCircle, LMap, LMarker, LTileLayer } from '@vue-leaflet/vue-leaflet';
 import * as h3 from 'h3-js';
 import 'leaflet/dist/leaflet.css';
-import {  ref, watch , onBeforeUnmount } from 'vue';
+import { ref, watch, onBeforeUnmount } from 'vue';
 
 type LeafletMap = {
     getZoom: () => number;
     setView: (coords: [number, number], zoomLevel: number) => void;
-    latLngToContainerPoint: (latlng: { lat: number; lng: number }) => { x: number; y: number };
-    containerPointToLatLng: (point: { x: number; y: number }) => { lat: number; lng: number };
-    on: (event: string, callback: (e: { latlng: { lat: number; lng: number } }) => void) => void;
+    latLngToContainerPoint: (latlng: { lat: number; lng: number }) => {
+        x: number;
+        y: number;
+    };
+    containerPointToLatLng: (point: { x: number; y: number }) => {
+        lat: number;
+        lng: number;
+    };
+    on: (
+        event: string,
+        callback: (e: { latlng: { lat: number; lng: number } }) => void,
+    ) => void;
 };
 
 type MapRef = {
@@ -38,7 +47,7 @@ function getDistanceMeters(
     lat1: number,
     lng1: number,
     lat2: number,
-    lng2: number
+    lng2: number,
 ): number {
     const R = 6371000;
     const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -73,17 +82,17 @@ function requestUserLocation(): void {
                 leafletMap.setView(coords, 18);
             },
             () => {
-                locationError.value = 'Could not access your location.';
-            }
+                locationError.value = 'No fue posible acceder a tu ubicación.';
+            },
         );
     } else {
-        locationError.value = 'Geolocation is not supported.';
+        locationError.value = 'Tu navegador no admite geolocalización.';
     }
 }
 
 function onMapClick(e: { latlng: { lat: number; lng: number } }): void {
     if (!userLocation.value) {
-        locationError.value = 'Please get your location first.';
+        locationError.value = 'Primero obtén tu ubicación actual.';
 
         return;
     }
@@ -92,11 +101,11 @@ function onMapClick(e: { latlng: { lat: number; lng: number } }): void {
         userLocation.value[0],
         userLocation.value[1],
         e.latlng.lat,
-        e.latlng.lng
+        e.latlng.lng,
     );
 
     if (distance > 50) {
-        locationError.value = `Tree must be within 50m of your location. Selected: ${Math.round(distance)}m`;
+        locationError.value = `El árbol debe estar a menos de 50 m de tu ubicación. Seleccionaste un punto a ${Math.round(distance)} m.`;
 
         return;
     }
@@ -127,7 +136,7 @@ watch(
             center.value = [lat, lng];
             mapRef.value.leafletObject.setView([lat, lng], 18);
         }
-    }
+    },
 );
 </script>
 
@@ -141,12 +150,13 @@ watch(
             :maxZoom="19"
             @ready="onMapReady"
             :zoomControl="true"
+            class="map-grayscale-tiles"
         >
             <l-tile-layer
-                url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 layer-type="base"
-                name="CARTODB Positron"
-                attribution="&copy; OpenStreetMap &copy; CARTO"
+                name="OpenStreetMap"
+                attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"
             />
 
             <l-circle
@@ -162,7 +172,11 @@ watch(
             <l-marker v-if="selectedLocation" :lat-lng="selectedLocation" />
         </l-map>
 
-        <div v-if="locationError" class="absolute bottom-2 left-2 right-2 rounded bg-red-100 p-2 text-sm text-red-700">
+        <div
+            v-if="locationError"
+            class="absolute right-2 bottom-2 left-2 rounded-md border border-brand-error/20 bg-red-50 p-2 text-sm text-brand-error dark:bg-brand-error/10"
+            role="alert"
+        >
             {{ locationError }}
         </div>
 
@@ -170,9 +184,15 @@ watch(
             v-if="!userLocation"
             type="button"
             @click="requestUserLocation"
-            class="absolute bottom-2 right-2 rounded bg-white px-3 py-2 text-sm font-medium shadow hover:bg-gray-50"
+            class="absolute right-2 bottom-2 rounded-md border border-hairline bg-canvas px-3 py-2 text-sm font-medium text-ink hover:bg-surface"
         >
-            Get My Location
+            Obtener mi ubicación
         </button>
     </div>
 </template>
+
+<style>
+.map-grayscale-tiles .leaflet-tile-pane {
+    filter: grayscale(100%) opacity(60%) brightness(120%);
+}
+</style>

@@ -14,7 +14,12 @@ import * as h3 from 'h3-js';
 import 'leaflet/dist/leaflet.css';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Badge } from '@/components/ui/badge';
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import {
+    Sheet,
+    SheetContent,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { dashboard, login, register } from '@/routes';
 
 // const isDev = process.env.NODE_ENV === 'development';
@@ -155,7 +160,9 @@ function getH3Resolution(zoomLevel: number): number {
     return 10;
 }
 
-function normalizeStatus(status: { name: string; value: string } | string | null | undefined): string {
+function normalizeStatus(
+    status: { name: string; value: string } | string | null | undefined,
+): string {
     if (!status) {
         return 'unknown';
     }
@@ -336,12 +343,13 @@ function formatDate(dateStr: string): string {
             :maxZoom="18"
             @ready="onMapReady"
             :zoomControl="false"
+            class="map-grayscale-tiles"
         >
             <l-tile-layer
-                url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
                 layer-type="base"
-                name="CARTODB Positron"
-                attribution="&copy; OpenStreetMap &copy; CARTO"
+                name="OpenStreetMap"
+                attribution="&copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"
             />
 
             <l-polygon
@@ -407,18 +415,25 @@ function formatDate(dateStr: string): string {
                             />
                         </svg>
                     </button>
-                    <span class="logo-text">🌳 Yito CDMX <p x-text="isDev ? 'DEV' : 'No nooo'"></p> </span>
+                    <span class="logo-text"
+                        >🌳 Yito CDMX
+                        <p x-text="isDev ? 'DEV' : 'No nooo'"></p>
+                    </span>
                 </div>
             </l-control>
 
             <l-control position="topright" class="auth-control">
                 <div class="auth-buttons">
                     <template v-if="isAuthenticated">
-                        <Link :href="dashboard()" class="btn-action">Dashboard</Link>
+                        <Link :href="dashboard()" class="btn-action"
+                            >Dashboard</Link
+                        >
                     </template>
                     <template v-else>
                         <Link :href="login()" class="btn-clear">Login</Link>
-                        <Link :href="register()" class="btn-action">Register</Link>
+                        <Link :href="register()" class="btn-action"
+                            >Register</Link
+                        >
                     </template>
                 </div>
             </l-control>
@@ -472,7 +487,14 @@ function formatDate(dateStr: string): string {
             </l-control>
         </l-map>
 
-        <Sheet :open="!!selectedTree" @update:open="(val: boolean) => { if (!val) selectedTree = null; }">
+        <Sheet
+            :open="!!selectedTree"
+            @update:open="
+                (val: boolean) => {
+                    if (!val) selectedTree = null;
+                }
+            "
+        >
             <SheetContent side="left" class="w-[340px] sm:max-w-sm">
                 <SheetHeader>
                     <SheetTitle class="flex items-center gap-2">
@@ -484,22 +506,45 @@ function formatDate(dateStr: string): string {
                 <div v-if="selectedTree" class="space-y-4 px-1">
                     <div class="space-y-3">
                         <div class="flex items-center justify-between">
-                            <span class="text-sm text-muted-foreground">Trunk width</span>
-                            <span class="text-sm font-semibold">{{ selectedTree.trunk_width }} cm</span>
+                            <span class="text-sm text-muted-foreground"
+                                >Trunk width</span
+                            >
+                            <span class="text-sm font-semibold"
+                                >{{ selectedTree.trunk_width }} cm</span
+                            >
                         </div>
-                        <div v-if="selectedTree.height" class="flex items-center justify-between">
-                            <span class="text-sm text-muted-foreground">Height</span>
-                            <span class="text-sm font-semibold">{{ selectedTree.height }} m</span>
+                        <div
+                            v-if="selectedTree.height"
+                            class="flex items-center justify-between"
+                        >
+                            <span class="text-sm text-muted-foreground"
+                                >Height</span
+                            >
+                            <span class="text-sm font-semibold"
+                                >{{ selectedTree.height }} m</span
+                            >
                         </div>
                         <div class="flex items-center justify-between">
-                            <span class="text-sm text-muted-foreground">Status</span>
-                            <Badge :variant="selectedTree.status === 'healthy' ? 'default' : 'secondary'">
+                            <span class="text-sm text-muted-foreground"
+                                >Status</span
+                            >
+                            <Badge
+                                :variant="
+                                    selectedTree.status === 'healthy'
+                                        ? 'default'
+                                        : 'secondary'
+                                "
+                            >
                                 {{ formatStatus(selectedTree.status) }}
                             </Badge>
                         </div>
                         <div class="flex items-center justify-between">
-                            <span class="text-sm text-muted-foreground">Registered</span>
-                            <span class="text-sm font-semibold">{{ formatDate(selectedTree.created_at) }}</span>
+                            <span class="text-sm text-muted-foreground"
+                                >Registered</span
+                            >
+                            <span class="text-sm font-semibold">{{
+                                formatDate(selectedTree.created_at)
+                            }}</span>
                         </div>
                     </div>
 
@@ -568,7 +613,11 @@ function formatDate(dateStr: string): string {
             <div v-if="lastSentCells.length > 0" class="dev-panel-cells">
                 <div class="dev-panel-cells-label">Sent cell IDs</div>
                 <div class="dev-panel-cells-list">
-                    <div v-for="cell in lastSentCells" :key="cell" class="dev-panel-cell-id">
+                    <div
+                        v-for="cell in lastSentCells"
+                        :key="cell"
+                        class="dev-panel-cell-id"
+                    >
                         {{ cell }}
                     </div>
                 </div>
@@ -580,13 +629,15 @@ function formatDate(dateStr: string): string {
 </template>
 
 <style>
-
 .map-wrapper {
     position: relative;
     height: 100vh;
     width: 100vw;
     margin: 0;
     padding: 0;
+}
+.map-grayscale-tiles .leaflet-tile-pane {
+    filter: grayscale(100%) opacity(60%) brightness(120%);
 }
 .leaflet-control {
     margin: 10px !important;

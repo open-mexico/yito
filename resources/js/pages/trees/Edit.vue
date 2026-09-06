@@ -5,6 +5,7 @@ import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import TreeFormMap from '@/components/TreeFormMap.vue';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -15,6 +16,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import AppLayout from '@/layouts/AppLayout.vue';
+import { update } from '@/actions/App/Http/Controllers/TreeController';
+import { show } from '@/routes/trees';
 
 type Tree = {
     id: string;
@@ -36,7 +39,8 @@ defineOptions({
 
 const initialLat = props.tree.location?.coordinates[1];
 const initialLng = props.tree.location?.coordinates[0];
-const initialH3 = initialLat && initialLng ? h3.latLngToCell(initialLat, initialLng, 8) : '';
+const initialH3 =
+    initialLat && initialLng ? h3.latLngToCell(initialLat, initialLng, 8) : '';
 
 const latitude = ref<number | null>(initialLat ?? null);
 const longitude = ref<number | null>(initialLng ?? null);
@@ -50,36 +54,55 @@ function onLocationSelected(lat: number, lng: number, h3Index: string): void {
 </script>
 
 <template>
-    <Head title="Edit Tree" />
+    <Head title="Editar árbol" />
 
-    <div class="flex h-full flex-1 flex-col gap-4 overflow-x-auto rounded-xl p-4">
-        <div class="flex items-center justify-between">
-            <h1 class="text-2xl font-bold">Edit Tree</h1>
-            <Link :href="`/trees/${tree.id}`" class="text-sm text-gray-600 hover:text-gray-900">
-                Back to Tree
-            </Link>
-        </div>
+    <div
+        class="mx-auto flex h-full w-full max-w-7xl flex-1 flex-col gap-8 px-6 py-6 md:px-8 md:py-8"
+    >
+        <header
+            class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
+        >
+            <div class="space-y-1">
+                <p class="text-sm font-medium text-steel">Inventario urbano</p>
+                <h1 class="text-2xl font-semibold text-ink">Editar árbol</h1>
+                <p class="text-sm text-steel">
+                    Actualiza los datos y la ubicación del registro.
+                </p>
+            </div>
+            <Button variant="outline" size="sm" as-child>
+                <Link :href="show(tree.id)">Volver al detalle</Link>
+            </Button>
+        </header>
 
-        <div class="max-w-2xl rounded-lg border bg-white p-6 shadow">
-            <Form :action="`/trees/${tree.id}`" method="put" #default="{ errors, processing }">
+        <Card
+            class="max-w-3xl rounded-xl border border-hairline bg-card p-6 shadow-none"
+        >
+            <Form
+                v-bind="update.form(tree.id)"
+                #default="{ errors, processing }"
+            >
                 <div class="space-y-6">
                     <div class="grid gap-2">
-                        <Label for="specie">Species</Label>
+                        <Label for="specie">Especie</Label>
                         <Input
                             id="specie"
                             name="specie"
                             :default-value="tree.specie ?? ''"
-                            placeholder="e.g., Jacaranda"
+                            placeholder="Ej. Jacaranda"
                             list="species-list"
                         />
                         <datalist id="species-list">
-                            <option v-for="specie in speciesOptions" :key="specie" :value="specie" />
+                            <option
+                                v-for="specie in speciesOptions"
+                                :key="specie"
+                                :value="specie"
+                            />
                         </datalist>
                         <InputError :message="errors.specie" />
                     </div>
 
                     <div class="grid gap-2">
-                        <Label for="trunk_width">Trunk Width (cm)</Label>
+                        <Label for="trunk_width">Grosor del tronco (cm)</Label>
                         <Input
                             id="trunk_width"
                             name="trunk_width"
@@ -92,7 +115,7 @@ function onLocationSelected(lat: number, lng: number, h3Index: string): void {
                     </div>
 
                     <div class="grid gap-2">
-                        <Label for="height">Height (m)</Label>
+                        <Label for="height">Altura (m)</Label>
                         <Input
                             id="height"
                             name="height"
@@ -105,24 +128,29 @@ function onLocationSelected(lat: number, lng: number, h3Index: string): void {
                     </div>
 
                     <div class="grid gap-2">
-                        <Label for="status">Status</Label>
+                        <Label for="status">Estado</Label>
                         <Select name="status" :default-value="tree.status">
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select status" />
+                            <SelectTrigger aria-label="Estado del árbol">
+                                <SelectValue
+                                    placeholder="Selecciona un estado"
+                                />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="healthy">Healthy</SelectItem>
-                                <SelectItem value="pruned">Pruned</SelectItem>
-                                <SelectItem value="cut_down">Cut Down</SelectItem>
+                                <SelectItem value="healthy"
+                                    >Saludable</SelectItem
+                                >
+                                <SelectItem value="pruned">Podado</SelectItem>
+                                <SelectItem value="cut_down">Talado</SelectItem>
                             </SelectContent>
                         </Select>
                         <InputError :message="errors.status" />
                     </div>
 
                     <div class="grid gap-2">
-                        <Label>Location</Label>
-                        <p class="text-sm text-gray-500">
-                            Click on the map to change the tree location. It must be within 50m of your location.
+                        <Label>Ubicación</Label>
+                        <p class="text-sm text-steel">
+                            Selecciona una nueva posición en el mapa. Debe estar
+                            a menos de 50 m de tu ubicación.
                         </p>
                         <TreeFormMap
                             :initial-lat="initialLat"
@@ -133,17 +161,27 @@ function onLocationSelected(lat: number, lng: number, h3Index: string): void {
                         <InputError :message="errors.longitude" />
                     </div>
 
-                    <input type="hidden" name="latitude" :value="latitude ?? ''" />
-                    <input type="hidden" name="longitude" :value="longitude ?? ''" />
+                    <input
+                        type="hidden"
+                        name="latitude"
+                        :value="latitude ?? ''"
+                    />
+                    <input
+                        type="hidden"
+                        name="longitude"
+                        :value="longitude ?? ''"
+                    />
                     <input type="hidden" name="h3_index_8" :value="h3Index8" />
 
                     <div class="flex items-center gap-4">
                         <Button type="submit" :disabled="processing">
-                            {{ processing ? 'Saving...' : 'Save Changes' }}
+                            {{
+                                processing ? 'Guardando...' : 'Guardar cambios'
+                            }}
                         </Button>
                     </div>
                 </div>
             </Form>
-        </div>
+        </Card>
     </div>
 </template>

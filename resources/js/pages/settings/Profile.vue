@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Form, Head, usePage , setLayoutProps } from '@inertiajs/vue3';
+import { Form, Head, usePage, setLayoutProps } from '@inertiajs/vue3';
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
@@ -13,13 +13,13 @@ import { edit } from '@/routes/profile';
 import { send } from '@/routes/verification';
 
 setLayoutProps({
-        breadcrumbs: [
-            {
-                title: 'Profile settings',
-                href: edit(),
-            },
-        ],
-    });
+    breadcrumbs: [
+        {
+            title: 'Profile settings',
+            href: edit(),
+        },
+    ],
+});
 
 const page = usePage();
 const user = computed(() => page.props.auth.user);
